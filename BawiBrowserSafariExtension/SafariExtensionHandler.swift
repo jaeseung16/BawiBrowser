@@ -35,7 +35,8 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         }
         
         page.getPropertiesWithCompletionHandler { properties in
-            guard let properties = properties, let url = properties.url, url.absoluteString.contains("read.cgi") else {
+            guard let properties = properties, let url = properties.url,
+                  url.absoluteString.contains("read.cgi") || BawiBrowserConstants.articleId(from: url) != nil else {
                 return
             }
             
@@ -102,18 +103,7 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
     }
     
     private static func findArticleId(from url: URL) -> Int {
-        var articleId = -1
-        
-        let urlComponents = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        if let queryItems = urlComponents?.queryItems {
-            for queryItem in queryItems {
-                if queryItem.name == "aid", let aid = queryItem.value {
-                    articleId = Int(aid)!
-                    break
-                }
-            }
-        }
-        
+        let articleId = BawiBrowserConstants.articleId(from: url) ?? -1
         SafariExtensionHandler.logger.log("articleId = \(articleId, privacy: .public)")
         return articleId
     }
@@ -139,7 +129,7 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
     private static func note(from info: [String : Any]) -> BawiNoteDTO? {
         if let msg = info["msg"] as? String, !(msg.isEmpty) {
             return BawiNoteDTO(action: info["action"] as? String ?? "",
-                                      to: info["to"] as? String ?? "",
+                                      to: info["to"] as? String ?? info["chat"] as? String ?? "",
                                       msg: msg)
         } else {
             return nil

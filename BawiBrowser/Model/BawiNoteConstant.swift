@@ -8,5 +8,5 @@
 import Foundation
 
 enum BawiNoteConstant: String {
-    case action, to, msg
+    case action, to, msg, chat
 }

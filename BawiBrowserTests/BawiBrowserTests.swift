@@ -82,4 +82,35 @@ class BawiBrowserTests: XCTestCase {
         }
     }
 
+    
+    // MARK: - beta.bawi.org URL and form parsing
+    
+    func testArticleIdFromOldReadURL() {
+        let url = URL(string: "https://www.bawi.org/board/read.cgi?bid=1392&aid=1799233&p=70")!
+        XCTAssertEqual(BawiBrowserConstants.articleId(from: url), 1799233)
+    }
+    
+    func testArticleIdFromBetaPathURL() {
+        let url = URL(string: "https://beta.bawi.org/board/1392/1799233?p=70")!
+        XCTAssertEqual(BawiBrowserConstants.articleId(from: url), 1799233)
+    }
+    
+    func testArticleIdIsNilForNonArticlePages() {
+        XCTAssertNil(BawiBrowserConstants.articleId(from: URL(string: "https://beta.bawi.org/board/1765")!))
+        XCTAssertNil(BawiBrowserConstants.articleId(from: URL(string: "https://beta.bawi.org/board/write.cgi?bid=1765")!))
+        XCTAssertNil(BawiBrowserConstants.articleId(from: URL(string: "https://beta.bawi.org/main/note.cgi?chat=galley")!))
+    }
+    
+    func testSiteURLUsesConfiguredHost() {
+        XCTAssertEqual(BawiBrowserConstants.siteURL("main/login.cgi").absoluteString,
+                       "https://\(BawiBrowserConstants.host.rawValue)/main/login.cgi")
+    }
+    
+    func testDecodeFormBodyToleratesEmptyAndRepeatedFields() {
+        let fields = BawiBrowserViewModel.decodeFormBody("csrfmiddlewaretoken=abc&url=..%2Fmain%2Findex.cgi&id=&passwd=a%2Bb+c&flag&id=me")
+        XCTAssertEqual(fields["url"], "../main/index.cgi")
+        XCTAssertEqual(fields["passwd"], "a+b c")
+        XCTAssertEqual(fields["flag"], "")
+        XCTAssertEqual(fields["id"], "me")
+    }
 }

@@ -298,6 +298,11 @@ class BawiBrowserViewModel: NSObject, ObservableObject {
                     if let value = queryItem.value {
                         to = value
                     }
+                case BawiNoteConstant.chat.rawValue:
+                    // beta.bawi.org's chat-style note form names the recipient "chat"
+                    if to == nil, let value = queryItem.value {
+                        to = value
+                    }
                 case BawiNoteConstant.msg.rawValue:
                     if let value = queryItem.value {
                         msg = value
@@ -790,17 +795,12 @@ class BawiBrowserViewModel: NSObject, ObservableObject {
             return
         }
         
-        let keyValuePair: [String: String] = Dictionary(uniqueKeysWithValues: dataString.split(separator: "&")
-                .map {
-                    let keyValuePair = $0.split(separator: "=")
-                    return (String(keyValuePair[0]), String(keyValuePair[1]))
-                }
-            )
+        let keyValuePair = BawiBrowserViewModel.decodeFormBody(dataString)
 
         var credentials: BawiCredentials?
-        if let username = keyValuePair["id"], let password = keyValuePair["passwd"] {
+        if let username = keyValuePair["id"], !username.isEmpty, let password = keyValuePair["passwd"], !password.isEmpty {
             credentials = BawiCredentials(username: username, password: password)
-            logger.log("username=\(credentials!.username), password=\(credentials!.password)")
+            logger.log("username=\(credentials!.username)")
         }
         
         searchCredentials { result in
@@ -833,6 +833,22 @@ class BawiBrowserViewModel: NSObject, ObservableObject {
                 }
             }
         }
+    }
+    
+    /// Decodes an `application/x-www-form-urlencoded` body. Tolerates empty values (`id=`),
+    /// fields without `=`, and repeated keys (the last one wins); `+` is a space.
+    nonisolated static func decodeFormBody(_ body: String) -> [String: String] {
+        var result = [String: String]()
+        for pair in body.split(separator: "&") {
+            let parts = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            let decode: (Substring) -> String = {
+                let plus = $0.replacingOccurrences(of: "+", with: " ")
+                return plus.removingPercentEncoding ?? plus
+            }
+            let key = decode(parts[0])
+            result[key] = parts.count > 1 ? decode(parts[1]) : ""
+        }
+        return result
     }
     
     func deleteCredentials() -> Void {
