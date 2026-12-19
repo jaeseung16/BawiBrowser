@@ -98,11 +98,11 @@ struct WebView: NSViewRepresentable {
             switch (viewModel.navigation) {
             case .home:
                 viewModel.navigation = .none
-                let request = URLRequest(url: URL(string: "https://www.bawi.org/main/news.cgi")!)
+                let request = URLRequest(url: BawiBrowserConstants.siteURL("main/news.cgi"))
                 nsView.load(request)
             case .logout:
                 viewModel.navigation = .none
-                let request = URLRequest(url: URL(string: "https://www.bawi.org/main/logout.cgi")!)
+                let request = URLRequest(url: BawiBrowserConstants.siteURL("main/logout.cgi"))
                 nsView.load(request)
             case .back:
                 viewModel.navigation = .none
@@ -134,6 +134,21 @@ struct WebView: NSViewRepresentable {
         private var url: URL?
         
         private let multipartPrefix = "multipart/form-data; boundary="
+        
+        /// The article title: `.post__title` without its `.post__no` number on beta.bawi.org,
+        /// or the first `.article` on the old skin. Keep in sync with the Safari extension's script.js.
+        static let articleTitleScript = """
+            (function () {
+              var h = document.querySelector('.post__title');
+              if (h) {
+                var c = h.cloneNode(true);
+                c.querySelectorAll('.post__no').forEach(function (n) { n.remove(); });
+                return c.textContent.trim();
+              }
+              var a = document.getElementsByClassName('article')[0];
+              return a ? a.innerText : null;
+            })()
+            """
         
         init(_ parent: WebView) {
             self.parent = parent
@@ -291,21 +306,8 @@ struct WebView: NSViewRepresentable {
             parent.viewModel.didFinishTitle = webView.title ?? ""
             
             if articleDTO != nil {
-                if let url = webView.url {
-                    let urlComponents = URLComponents(url: url, resolvingAgainstBaseURL: false)
-                    
-                    if let queryItems = urlComponents?.queryItems {
-                        for queryItem in queryItems {
-                            switch queryItem.name {
-                            case BawiCommentConstant.aid.rawValue:
-                                if let value = queryItem.value, let id = Int(value) {
-                                    articleDTO!.articleId = id
-                                }
-                            default:
-                                continue
-                            }
-                        }
-                    }
+                if let url = webView.url, let id = BawiBrowserConstants.articleId(from: url) {
+                    articleDTO!.articleId = id
                 }
                 
                 parent.viewModel.saveArticle(articleDTO!)
@@ -324,7 +326,7 @@ struct WebView: NSViewRepresentable {
                 }
             }
             
-            webView.evaluateJavaScript("document.getElementsByClassName('article')[0].innerText") { value, error in
+            webView.evaluateJavaScript(Coordinator.articleTitleScript) { value, error in
                 guard error == nil else {
                     WebView.logger.log("didFinish: \(error!.localizedDescription, privacy: .public))")
                     return

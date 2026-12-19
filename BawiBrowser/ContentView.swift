@@ -18,7 +18,7 @@ struct ContentView: View {
     var body: some View {
         TabView(selection: $viewModel.selectedTab) {
             Tab(value: BawiBrowserTab.browser) {
-                BrowserView(url: URL(string: "https://www.bawi.org/main/login.cgi")!)
+                BrowserView(url: BawiBrowserConstants.siteURL("main/login.cgi"))
                     .environmentObject(viewModel)
             } label: {
                 Text("Bawi")

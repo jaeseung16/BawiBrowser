@@ -46,7 +46,18 @@ document.addEventListener("DOMContentLoaded", function(event) {
         console.log('A commentForm exists');
         
         let boardTitle = document.getElementsByTagName('h1')[0].innerText;
-        let articleTitle = document.getElementsByClassName('article')[0].innerText;
+        // beta.bawi.org: .post__title without its .post__no number; old skin: first .article.
+        // Keep in sync with WebView.Coordinator.articleTitleScript in the app.
+        let articleTitle = (function () {
+            var h = document.querySelector('.post__title');
+            if (h) {
+                var c = h.cloneNode(true);
+                c.querySelectorAll('.post__no').forEach(function (n) { n.remove(); });
+                return c.textContent.trim();
+            }
+            var a = document.getElementsByClassName('article')[0];
+            return a ? a.innerText : "";
+        })();
         
         commentForm.addEventListener('submit', function(commentEvent) {
             console.log('submit');
